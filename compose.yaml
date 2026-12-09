@@ -1,0 +1,18 @@
+services:
+  app:
+    build: .
+    ports:
+      - "18369:8000"
+    environment:
+      PYTHONPATH: /app/src
+      ICESTORAGE_DB_PATH: /app/data/bms_wal.sqlite3
+    volumes:
+      - chiller_wal_data:/app/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  chiller_wal_data:

@@ -1,0 +1,2 @@
+# Zero third-party dependencies.
+# All runtime and test modules rely exclusively on the Python 3.11 standard library.

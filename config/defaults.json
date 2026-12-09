@@ -1,0 +1,35 @@
+{
+  "plant_id": "plaza-east-central",
+  "default_tariff_version": 1,
+  "tariff_schedules": {
+    "1": {
+      "version": 1,
+      "peak_rate_cny": 1.32,
+      "flat_rate_cny": 0.78,
+      "valley_rate_cny": 0.31,
+      "ice_melt_priority": 0.68,
+      "max_zone_tonnage_rt": 4800.0,
+      "spike_softcap_rt": 6500.0
+    },
+    "2": {
+      "version": 2,
+      "peak_rate_cny": 1.48,
+      "flat_rate_cny": 0.81,
+      "valley_rate_cny": 0.28,
+      "ice_melt_priority": 0.74,
+      "max_zone_tonnage_rt": 4800.0,
+      "spike_softcap_rt": 6500.0
+    }
+  },
+  "calibration": {
+    "learning_rate": 0.025,
+    "decay_rate": 0.004,
+    "max_grad_norm": 12.0,
+    "variance_eps": 1e-12,
+    "missing_sentinel": -9999.0
+  },
+  "http": {
+    "host": "0.0.0.0",
+    "port": 8000
+  }
+}

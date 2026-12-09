@@ -1,0 +1,12 @@
+[build-system]
+requires = []
+
+[project]
+name = "icestorage_chiller_inv"
+version = "0.1.0"
+description = "Commercial complex ice-storage chiller group-control load calibration engine"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+icestorage-cli = "icestorage_chiller_inv.cli:main"
