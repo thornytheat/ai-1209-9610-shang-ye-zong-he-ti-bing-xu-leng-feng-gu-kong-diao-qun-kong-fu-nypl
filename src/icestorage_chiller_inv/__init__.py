@@ -3,7 +3,20 @@
 from __future__ import annotations
 
 from .coordinator import ChillerCalibrationCoordinator
+from .shift_handover import (
+    HandoverAdjudicator,
+    HandoverCandidate,
+    HandoverPolicy,
+    HandoverReport,
+)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
-__all__ = ["ChillerCalibrationCoordinator", "__version__"]
+__all__ = [
+    "ChillerCalibrationCoordinator",
+    "HandoverAdjudicator",
+    "HandoverCandidate",
+    "HandoverPolicy",
+    "HandoverReport",
+    "__version__",
+]

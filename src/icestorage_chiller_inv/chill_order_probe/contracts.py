@@ -56,3 +56,9 @@ class MemoryLatencyProbe:
     peak_kib_by_size: Dict[int, float]
     max_per_item_us: float
     linear_scaling_ok: bool
+    budget_items: int = 400
+    budget_wall_ms: float = 150.0
+    budget_peak_kib: float = 4096.0
+    budget_wall_ms_actual: float = 0.0
+    budget_peak_kib_actual: float = 0.0
+    budget_ok: bool = True

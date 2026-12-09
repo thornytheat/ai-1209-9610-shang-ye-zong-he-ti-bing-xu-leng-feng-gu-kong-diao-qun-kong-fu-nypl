@@ -6,7 +6,7 @@ import math
 import random
 import time
 import tracemalloc
-from typing import Dict, List, Sequence
+from typing import Any, Dict, List, Sequence
 
 from icestorage_chiller_inv.chiller_meter_feed import (
     ChillerMeterFeedService,
@@ -242,4 +242,74 @@ class ChillOrderProbeService:
             if not was_tracing:
                 tracemalloc.stop()
         per_item_us = max((wall_ms[n] * 1000.0 / max(1, n)) for n in item_counts)
-        return MemoryLatencyProbe(tuple(item_counts), wall_ms, peak_kib, round(per_item_us, 2), per_item_us < 5000.0)
+        budget_n = self._budget_size(item_counts, 400)
+        budget_wall = wall_ms.get(budget_n, max(wall_ms.values()))
+        budget_peak = peak_kib.get(budget_n, max(peak_kib.values()))
+        budget_ok = budget_wall <= 150.0 and budget_peak <= 4096.0
+        return MemoryLatencyProbe(
+            tuple(item_counts), wall_ms, peak_kib, round(per_item_us, 2), per_item_us < 5000.0,
+            budget_items=400, budget_wall_ms=150.0, budget_peak_kib=4096.0,
+            budget_wall_ms_actual=budget_wall, budget_peak_kib_actual=budget_peak, budget_ok=budget_ok,
+        )
+
+    @staticmethod
+    def _budget_size(item_counts: Sequence[int], target: int) -> int:
+        counts = tuple(item_counts)
+        if target in counts:
+            return target
+        return max(counts)
+
+    def run_full_calibration_budget(
+        self, items: int = 400, seed: int = 9610, db_path: str | None = None
+    ) -> Dict[str, Any]:
+        """Measure end-to-end coordinator round calibration (WAL + meter ledger).
+
+        Enforces the task budget: 400 meters within 150 ms wall time and 4 MiB
+        tracemalloc peak. Uses a temporary file-backed SQLite store when no path
+        is supplied so persistence cost is included.
+        """
+        import tempfile
+        from pathlib import Path
+
+        from icestorage_chiller_inv.coordinator import ChillerCalibrationCoordinator
+
+        cutoff = 1_700_000_900
+        readings = self.generate_synthetic_readings(
+            items, seed=seed, tariff_version=1, cutoff_ts=cutoff, include_offline=True, include_future=True
+        )
+        tmpdir = None
+        if db_path is None:
+            tmpdir = tempfile.TemporaryDirectory(prefix="budget-")
+            db_path = str(Path(tmpdir.name) / "budget_wal.sqlite3")
+        coordinator = ChillerCalibrationCoordinator(db_path=db_path)
+        was_tracing = tracemalloc.is_tracing()
+        if not was_tracing:
+            tracemalloc.start()
+        try:
+            tracemalloc.reset_peak()
+            t0 = time.perf_counter()
+            result = coordinator.calibrate_round(
+                readings, cutoff, round_id="budget-round", zone_key="zone-all",
+                expected_lock_rev=1, idempotency_key="budget-key",
+            )
+            wall_ms = (time.perf_counter() - t0) * 1000.0
+            _, peak = tracemalloc.get_traced_memory()
+            peak_kib = peak / 1024.0
+        finally:
+            if not was_tracing:
+                tracemalloc.stop()
+            coordinator.close()
+            if tmpdir is not None:
+                tmpdir.cleanup()
+        return {
+            "items": items,
+            "wall_ms": round(wall_ms, 3),
+            "peak_kib": round(peak_kib, 2),
+            "budget_wall_ms": 150.0,
+            "budget_peak_kib": 4096.0,
+            "wall_ok": wall_ms <= 150.0,
+            "memory_ok": peak_kib <= 4096.0,
+            "budget_ok": wall_ms <= 150.0 and peak_kib <= 4096.0,
+            "total_cooling_rt": result["reduced"]["total_cooling_rt"],
+            "active_count": result["reduced"]["active_count"],
+        }
